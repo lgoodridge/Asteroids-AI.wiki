@@ -1,4 +1,4 @@
-# Welcome to Asteroids AI wiki!
+# Welcome to the Asteroids AI wiki!
 
 ## What is this project?
 
