@@ -1,4 +1,8 @@
-## 06/03/18 (Sunday):
+## Table of Contents  
+[06/03 (Sunday)](#0603-sunday)  
+[06/05 (Tuesday)](#0605-tuesday) 
+
+## 06/03 (Sunday):
 
 I completed the neural network module and began running some preliminary experiments. My first few tests kept most of the settings at their defaults, while only tweaking some of the Neural Net parameters to observe their effects. I immediately noticed the following:
  * Increasing the generation population yielded better initial performance, and faster improvement. This is expected, because more members in a generation provides a greater chance for divergent behavior to emerge, which has a chance at improving upon the current best approach. This is currently set to 200 members per generation.
