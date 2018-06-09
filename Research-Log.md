@@ -1,6 +1,7 @@
 ## Table of Contents  
-[06/03 (Sunday)](#0603-sunday)  
-[06/05 (Tuesday)](#0605-tuesday) 
+ * [06/03 (Sunday)](#0603-sunday)
+ * [06/05 (Tuesday)](#0605-tuesday)
+ * [06/08 (Friday)](#0608-friday)
 
 ## 06/03 (Sunday):
 
@@ -35,3 +36,11 @@ Discussing with others yielded some more interesting ideas:
    * (This is kind of a variant on the above idea, except it challenges the existing population to adapt to a new measure of success instead of being given a set of pre-trained specialists and figuring out how to integrate with them. I suspect the above idea would perform better, but its possible two populations who have evolved so differently could be incompatible with each other, and produce children that are bad at everything: in this case, the gradual evolution promoted by the fitness function shift would output better results.)
    * (The question of how well / quickly a population that has been optimized for a certain task can adapt to a new success metric is also an interesting problem in itself).
  * Giving subsets of the population different fitness functions (so they focus on improving different skills) at the beginning, or dynamically changing / assigning fitness functions somehow.
+
+## 06/08 (Friday):
+
+I ran a quick experiment with FITNESS_MISSED_SHOT_PENALTY set at 2.0, and this also produced brains that did not shoot, similar to the previous experiment. Setting FITNESS_MISSED_SHOT_PENALTY to 1.0 yielded a spin and shoot champion similar to the default value of 0.5. Setting it to 1.5 produced a champion that spun and fired continuously and seemed to move toward clusters of asteroids to improve its accuracy, so perhaps a value around there is the sweet spot.
+
+I also noticed during the 1.0 test that the brain would sometimes stop spinning to try to shoot an asteroid that was close and in front of the ship. Many times, the ship wouldn't actually stop on target though, instead stopping close to needed angle, but repeatedly missing. I suspect this is due to how the sensors are implemented: the ship only receives the distance to the nearest asteroid in 8 angle ranges around the ship. This means the brain has enough data to determine approximately when to shoot, but not enough to make the fine-tuned angle adjustments necessary to be completely accurate. Given the above observations, I should prioritize revisiting the sensors while improving the evolution mechanism.
+
+Another approach to the current lack of diversity issue would be to intentionally make spin and shoot brains less favorable. One route is to set the reload time higher than it currently is, which would make continuous blind-fire brains less viable. Another is to find a predetermined seed that kills spin-and-shoot brains quickly, forcing generations to develop other starting behaviors.
