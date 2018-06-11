@@ -2,6 +2,8 @@
  * [06/03 (Sunday)](#0603-sunday)
  * [06/05 (Tuesday)](#0605-tuesday)
  * [06/08 (Friday)](#0608-friday)
+ * [06/09 (Saturday)](#0609-saturday)
+ * [06/10 (Sunday)](#0610-sunday)
 
 ## 06/03 (Sunday):
 
@@ -44,3 +46,17 @@ I ran a quick experiment with FITNESS_MISSED_SHOT_PENALTY set at 2.0, and this a
 I also noticed during the 1.0 test that the brain would sometimes stop spinning to try to shoot an asteroid that was close and in front of the ship. Many times, the ship wouldn't actually stop on target though, instead stopping close to needed angle, but repeatedly missing. I suspect this is due to how the sensors are implemented: the ship only receives the distance to the nearest asteroid in 8 angle ranges around the ship. This means the brain has enough data to determine approximately when to shoot, but not enough to make the fine-tuned angle adjustments necessary to be completely accurate. Given the above observations, I should prioritize revisiting the sensors while improving the evolution mechanism.
 
 Another approach to the current lack of diversity issue would be to intentionally make spin and shoot brains less favorable. One route is to set the reload time higher than it currently is, which would make continuous blind-fire brains less viable. Another is to find a predetermined seed that kills spin-and-shoot brains quickly, forcing generations to develop other starting behaviors.
+
+## 06/09 (Saturday):
+
+I changed the breeding algorithm to split the brains into buckets by fitness value, then choose a single brain at random as the representative for each bucket (for example, if a generation produced several brains with a fitness value of 130.75, they would all be bucketed together and only one of those brains would participate in the mating selection). Doing so improved member diversity significantly, and prevented the cloning scenario where a significant number of brains shared the same fitness score. Despite this, the max fitness achieved did not improve by much, and the best brain is still a spin-and-shoot with some limited dodging behavior, so there is still a lot of room for improvement. I'm going to continue testing the previously mentioned ideas before implementing the next brain type.
+
+## 06/10 (Sunday):
+
+I fixed a bug that was causing asteroids to split in random directions, instead of at angles slightly deviating from the original. This fix makes shooting asteroids more hazardous, as it is more likely that the new asteroids are still on a collision course with the player. This also negatively impacted the performance of most of the example brains I had saved, prompting me to recreate them.
+
+First, I changed the evaluation scheme to use the average fitness of three unseeded simulations instead of the output of a single simulation with a predetermined seed. The result was generations whose max fitness that oscillated between ~300 and ~400, but never really progressed beyond that. Replaying the top members from each generation revealed that nearly all of them were spin and shoot brains, which suggests that the difference in scores was really just due to the different starting conditions between those runs. I believe the randomness introduced by allowing different starting conditions makes it too difficult to discern which brains are better than others. In order to get a realistic indicator of how the brain performs in all scenarios, you likely need to average a lot more than three runs; however, this would make training take too long for my purposes, so I'll continue using a single simulation with a predetermined starting configuration.
+
+Next, I changed the champion selection mechanism, such that all members whose fitness exceeds three times the mean are preserved unmutated in the next generation instead of just the best member. Around 10 champions were chosen each round, and it resulted in a quicker progress rate, along with a higher, more steadily improving average fitness. Thus, I've decided to keep this new champion selection scheme.
+
+Finally, I generalized the sensor method to accept an arbitrary number of directions, and created a script for running batches of experiments at a time (so that they can be run overnight for example). If all goes well, I'll have results for a good chunk of experiments tomorrow morning...
