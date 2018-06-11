@@ -4,6 +4,7 @@
  * [06/08 (Friday)](#0608-friday)
  * [06/09 (Saturday)](#0609-saturday)
  * [06/10 (Sunday)](#0610-sunday)
+ * [06/11 (Monday)](#0611-monday)
 
 ## 06/03 (Sunday):
 
@@ -24,12 +25,12 @@ Thus, my next step is to adjust the evolution scheme to counteract this phenomen
  * Setting the mutation rate higher, to encourage member diversity.
 
 It is also possible that there is a more fundamental problem outside of the evolution mechanism. Some other brainstormed ideas are:
- * Setting the FITNESS_MISSED_SHOT_PENALTY very high, to discourage the blind shooting exhibited by most of the current networks.
+ * Setting the `FITNESS_MISSED_SHOT_PENALTY` very high, to discourage the blind shooting exhibited by most of the current networks.
  * Perhaps the sensors are the problem, and the ships just aren't getting warned quickly enough that they are in danger? I should try setting the max range of the sensor to something higher, or perhaps use a different output shape.
 
 ## 06/05 (Tuesday):
 
-I ran an experiment with the FITNESS_MISSED_SHOT_PENALTY set extremely high, to discourage the brains from shooting at all: it succeeded at creating a brain that was decent at avoiding asteroids, producing a player that survives for about 90 seconds in 40 generations. Progress stagnated after that though, failing to progress for the remaining 30 generations before the experiment was stopped. Examining the logs showed that it had succumbed to the same issue the previous experiments experienced: by generation 50, most of the brains had the same fitness value, suggesting that the breeding pool was being monopolized by clones. The evolution scheme will have to be adjusted to increase member diversity before progress in any direction will be seen, it seems.
+I ran an experiment with the `FITNESS_MISSED_SHOT_PENALTY` set extremely high, to discourage the brains from shooting at all: it succeeded at creating a brain that was decent at avoiding asteroids, producing a player that survives for about 90 seconds in 40 generations. Progress stagnated after that though, failing to progress for the remaining 30 generations before the experiment was stopped. Examining the logs showed that it had succumbed to the same issue the previous experiments experienced: by generation 50, most of the brains had the same fitness value, suggesting that the breeding pool was being monopolized by clones. The evolution scheme will have to be adjusted to increase member diversity before progress in any direction will be seen, it seems.
 
 Discussing with others yielded some more interesting ideas:
  * Evolving two or more populations of brains independently (such as a shooting focused population, and a non-shooting evasion focused population) until they stagnate, then putting the best members together, and continuing evolution.
@@ -41,7 +42,7 @@ Discussing with others yielded some more interesting ideas:
 
 ## 06/08 (Friday):
 
-I ran a quick experiment with FITNESS_MISSED_SHOT_PENALTY set at 2.0, and this also produced brains that did not shoot, similar to the previous experiment. Setting FITNESS_MISSED_SHOT_PENALTY to 1.0 yielded a spin and shoot champion similar to the default value of 0.5. Setting it to 1.5 produced a champion that spun and fired continuously and seemed to move toward clusters of asteroids to improve its accuracy, so perhaps a value around there is the sweet spot.
+I ran a quick experiment with `FITNESS_MISSED_SHOT_PENALTY` set at 2.0, and this also produced brains that did not shoot, similar to the previous experiment. Setting `FITNESS_MISSED_SHOT_PENALTY` to 1.0 yielded a spin and shoot champion similar to the default value of 0.5. Setting it to 1.5 produced a champion that spun and fired continuously and seemed to move toward clusters of asteroids to improve its accuracy, so perhaps a value around there is the sweet spot.
 
 I also noticed during the 1.0 test that the brain would sometimes stop spinning to try to shoot an asteroid that was close and in front of the ship. Many times, the ship wouldn't actually stop on target though, instead stopping close to needed angle, but repeatedly missing. I suspect this is due to how the sensors are implemented: the ship only receives the distance to the nearest asteroid in 8 angle ranges around the ship. This means the brain has enough data to determine approximately when to shoot, but not enough to make the fine-tuned angle adjustments necessary to be completely accurate. Given the above observations, I should prioritize revisiting the sensors while improving the evolution mechanism.
 
@@ -60,3 +61,77 @@ First, I changed the evaluation scheme to use the average fitness of three unsee
 Next, I changed the champion selection mechanism, such that all members whose fitness exceeds three times the mean are preserved unmutated in the next generation instead of just the best member. Around 10 champions were chosen each round, and it resulted in a quicker progress rate, along with a higher, more steadily improving average fitness. Thus, I've decided to keep this new champion selection scheme.
 
 Finally, I generalized the sensor method to accept an arbitrary number of directions, and created a script for running batches of experiments at a time (so that they can be run overnight for example). If all goes well, I'll have results for a good chunk of experiments tomorrow morning...
+
+## 06/11 (Monday)
+
+My batch script completed last night, the results of which are summarized below. All experiments were run with the default settings, except for the parameter being tested. At the time of this log entry, the key default settings are:
+ * MAX_GENERATIONS = 200
+ * PROGRESS_IMPROVEMENT_THRESHOLD = 1
+ * MAX_GENERATIONS_WITHOUT_PROGRESS = 20
+ * GENERATION_POPULATION = 200
+ * GENERATION_SURVIVOR_RATE = 0.25
+ * FITNESS_SCORE_WEIGHT = 1.0
+ * FITNESS_RUN_TIME_WEIGHT = 5.0 / 60.0
+ * FITNESS_MISSED_SHOT_PENALTY = 0.5
+ * CHAMPION_SELECTION_SCHEME = PERFORMANCE
+ * CHAMPION_THRESHOLD_MULTIPLIER = 2.0
+ * NUM_HIDDEN_LAYERS = 2
+ * HIDDEN_LAYER_SIZE = 20
+ * OUTPUT_ACTIVATION_THRESHOLD = 0.8
+
+The baseline brain created by using all the defaults has a fitness of 615, and is a spin-and-shoot brain that attempts to dodge incoming asteroids. This brain does not make any noticeable attempts to aim.
+
+### Increasing sensor granularity
+
+First, I tried increasing the number of directions the `n_dir` sensor looked in (for example, 8 directions would divide the sensor regions into angle ranges of size &pi;/4, whereas 16 directions would divide them into ranges of size &pi;/8). Since the sensor only returns data about the nearest asteroid for each region, doing so gives the brains more precise information about where the asteroids are relative to the ship, but risks flooding the network with too many inputs:
+ * 8 directions: (Default)
+ * 16 directions: Resulted in a spin-and-shoot with some dodging brain like 8 directions.
+ * 24 directions: Similar behavior to the above two. This ship seems to start dodging later than the other two, but is a better and moving toward areas with fewer asteroids.
+ * 32 directions: Similar behavior to the rest, except this ship never stopped moving. It also only dodged when asteroids got very close to the ship, like with 24 directions.
+
+Although the 24 and 32 direction sensors did technically perform better than the baseline and 16 direction (max fitness of just over 700 instead of ~650), the similarity in their final behaviors indicates that no major learning difference occurred as a result of being given more precise data. In fact, the observed differences in behavior / fitness could easily be attributed to the innate randomness of the evolution process.
+
+All of the final brains seemed to spin and shoot continuously, preferring to dodge instead of trying to shoot incoming asteroids. It would be interesting to see if more sensor directions made the brains more accurate for a ship that prioritized shooting over dodging: perhaps via an experiment where boosting is disabled and the `FITNESS_MISSED_SHOT_PENALTY` is set reasonably high.
+
+### Changing sensor range and output shape
+
+Next, I tried changing range and output shape of the `n_dir` sensor:
+ * 400 pixels + Linear shape: (Default)
+ * 400 pixels + Hyperbolic shape: Resulted in a simple spin-and-shoot brain that continuously moved to the right. The ship made no attempt to aim at or dodge incoming asteroids, and accordingly the fitness was quite low (just over 300).
+ * 600 pixels + Linear shape: Resulted in a spin-and-shoot brain that tries to evade nearby asteroids, but seemed to dodge in a random direction, sometimes toward other incoming asteroids. The fitness was low (~450), but the behavior is pretty similar to the baseline.
+ * 600 pixels + Hyperbolic shape: Resulted in a brain very similar to the other hyperbolic shape brain, although the fitness was quite higher (over 500), possibly by chance.
+
+A hyperbolic (1/x) sensor output shape didn't seem like a good idea, since it encourages only taking action at the last second. Decreasing the sensor range would only reduce the information available to the ship, so I was really only expecting potential improvement from increasing the range, which didn't happen. There doesn't seem to be much benefit to changing the sensor range or output shape, given these results.
+
+### Different activation functions
+
+I then tried using different activation functions for non-output layers of the neural network:
+ * Sigmoid: (Default)
+ * RELU: Produced an interesting brain that would spin and shoot in place, but would sometimes stop spinning to either move toward or away from asteroids. The max fitness achieved was somewhat low (just under 500), but the mean was rather high (~150 instead of ~100), and the population had over 50 unique brains above 300, which might mean the population was close to improving. Definitely the most "human" looking brain so far.
+ * Softplus: Produced a brain similar to the baseline that sometimes moved away from asteroids (and sometimes moved randomly)
+
+The best RELU brain might have the most interesting behavior so far. It would definitely be worth continuing the experiment with a higher stagnation threshold to see if it can improve. Rerunning both experiments from scratch to see if they get the same results would also be useful.
+
+### Different crossover scheme and mutation rates
+
+Then with a different crossover scheme and mutation rates:
+ * Split Crossover + 0.05 MR: (Default)
+ * Random Crossover: Failed due to a bug. This has been fixed.
+ * 0.1 MR: Produced a spin-and-shoot brain that barely moved. Its fitness was very low (under 400)
+ * 0.025: Produced a brain similar to the baseline that had a very high fitness on the predetermined seed (just under 800), but didn't perform any better than baseline when tested with random starting configurations.
+
+Doubling the mutation rate had a negative impact on performance, as the mean fitness was much lower than usual. Too much mutation causes the non-champions to essentially be randomly generated each round, which hurts the evolutionary process, so the mutation rate probably shouldn't be increased much higher than 0.05. Halving the mutation rate didn't seem to have much of an effect on the progress rate, so I think leaving the mutation rate alone is a good choice. The random crossover experiment will have to be re-run with the recent bug fix.
+
+### Spin-and-shoot unfriendly seed
+
+As a special experiment, I tried running the default settings with a handpicked seed that punishes spin and shoot brains with a low fitness score (an aimed asteroid spawns and destroys them nearly immediately):
+ * Produced a brain similar to the baseline that also had a very high fitness score for the seed (over 750), but didn't perform better than it with other starting conditions.
+
+### Future Experiments
+
+The remaining experiments I want to run are:
+ * Redoing the random crossover experiment.
+ * Continuing the RELU activation function experiment that produced the aiming brain, and redoing the RELU and softplus experiments to see if we get the same behavior.
+ * Disabling boosters, and setting a high `FITNESS_MISSED_SHOT_PENALTY` to force the brains to develop accurate shooting. Then gradually increasing the sensor granularity and seeing if accuracy improves.
+ * Some of the post-stagnation ideas I got from discussing with others, such as combining the best results of several experiments, or changing the fitness function after progress has stagnated.
+ * Having a single experiment run for a long time (overnight), to see if the 600/700 max fitness limit can be breached with enough generations.
